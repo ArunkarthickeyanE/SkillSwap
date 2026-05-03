@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Profile | SkillSwap</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">
+            <div class="logo-dot"></div>
+            SkillSwap
+        </a>
+        <ul class="nav-links" id="nav-links"></ul>
+    </nav>
+
+    <div class="container">
+        <div class="grid">
+            <!-- Post New Skill -->
+            <div class="card reveal">
+                <h2 class="mb-4">Publish Competency</h2>
+                <p style="color: var(--text-muted); margin-bottom: 32px;">Declare a new asset to your professional repository.</p>
+                <form id="skillForm">
+                    <div class="form-group">
+                        <label>Asset Nomenclature</label>
+                        <input type="text" id="skillName" class="form-input" required placeholder="e.g. Quantitative Analysis, Strategic Marketing">
+                    </div>
+                    <div class="form-group">
+                        <label>Transaction Category</label>
+                        <select id="skillType" class="form-input" required>
+                            <option value="offered">Provision (I will teach)</option>
+                            <option value="wanted">Acquisition (I wish to learn)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Industry Sector</label>
+                        <select id="skillCategory" class="form-input" required>
+                            <option value="Technology">Technology</option>
+                            <option value="Finance">Finance</option>
+                            <option value="Creative">Creative Arts</option>
+                            <option value="Executive">Executive Leadership</option>
+                            <option value="Operations">Operations</option>
+                            <option value="Other">Miscellaneous</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Detailed Specifications</label>
+                        <textarea id="skillDesc" class="form-input" rows="4" required placeholder="Elaborate on the expertise or specific learning objectives..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 16px;">Publish Asset</button>
+                </form>
+            </div>
+
+            <!-- Profile Info -->
+            <div class="card reveal" style="animation-delay: 0.2s;">
+                <h2 class="mb-4">Identity Overview</h2>
+                <div style="text-align: center; margin: 40px 0;">
+                    <div id="profile-initial" style="width: 100px; height: 100px; border-radius: 50%; background: var(--primary-muted); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; font-weight: 800; margin: 0 auto 24px; border: 2px solid var(--primary);">U</div>
+                    <h3 id="profile-name" style="font-size: 1.5rem;">Verified User</h3>
+                    <p id="profile-email" style="color: var(--text-muted); font-size: 0.9rem;">identity@network.com</p>
+                </div>
+                <div style="border-top: 1px solid var(--border); padding-top: 32px;">
+                    <h4 class="mb-4">Current Repository Assets</h4>
+                    <div id="my-skills-list">
+                        <!-- List of skills -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const { token, user } = checkAuth();
+            if(!token) return;
+
+            document.getElementById('profile-name').textContent = user.name;
+            document.getElementById('profile-email').textContent = user.email;
+            document.getElementById('profile-initial').textContent = user.name[0];
+
+            const loadMySkills = async () => {
+                const res = await fetch(`/api/skills/user/${user.id}`);
+                const data = await res.json();
+                if(data.success) {
+                    const list = document.getElementById('my-skills-list');
+                    list.innerHTML = data.skills.length ? '' : '<p style="color: var(--text-muted);">No assets published.</p>';
+                    data.skills.forEach(skill => {
+                        list.innerHTML += `
+                            <div style="padding: 16px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px;">
+                                <span class="badge ${skill.type === 'offered' ? 'badge-green' : 'badge-alt'}">${skill.type}</span>
+                                <strong style="display: block; margin-top: 12px; font-size: 1.1rem;">${skill.skill_name}</strong>
+                                <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Sector: ${skill.category}</p>
+                            </div>
+                        `;
+                    });
+                }
+            };
+
+            loadMySkills();
+
+            document.getElementById('skillForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const body = {
+                    skill_name: document.getElementById('skillName').value,
+                    type: document.getElementById('skillType').value,
+                    category: document.getElementById('skillCategory').value,
+                    description: document.getElementById('skillDesc').value
+                };
+
+                try {
+                    const res = await fetch('/api/skills', {
+                        method: 'POST',
+                        headers: { 
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify(body)
+                    });
+                    const data = await res.json();
+                    if(data.success) {
+                        alert('Asset synchronized with global network.');
+                        document.getElementById('skillForm').reset();
+                        loadMySkills();
+                    }
+                } catch (err) { console.error(err); }
+            });
+        });
+    </script>
+</body>
+</html>

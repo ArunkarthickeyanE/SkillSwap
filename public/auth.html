@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication | SkillSwap</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">
+            <div class="logo-dot"></div>
+            SkillSwap
+        </a>
+    </nav>
+
+    <div class="container">
+        <div class="form-card reveal">
+            <div id="login-form">
+                <h2 class="mb-4">Professional Login</h2>
+                <p style="color: var(--text-muted); margin-bottom: 32px;">Access your network dashboard and active exchanges.</p>
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label>Corporate Email</label>
+                        <input type="email" id="loginEmail" class="form-input" required placeholder="name@company.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Access Key</label>
+                        <input type="password" id="loginPassword" class="form-input" required placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 16px;">Authenticate</button>
+                </form>
+                <p style="margin-top: 24px; text-align: center; font-size: 0.9rem;">
+                    New to the network? <a href="#" id="showRegister" style="color: var(--primary); font-weight: 600; text-decoration: none;">Create an account</a>
+                </p>
+            </div>
+
+            <div id="register-form" style="display: none;">
+                <h2 class="mb-4">Initialize Account</h2>
+                <p style="color: var(--text-muted); margin-bottom: 32px;">Join our community of elite knowledge exchangers.</p>
+                <form id="registerForm">
+                    <div class="form-group">
+                        <label>Full Identity</label>
+                        <input type="text" id="regName" class="form-input" required placeholder="Johnathan Doe">
+                    </div>
+                    <div class="form-group">
+                        <label>Professional Email</label>
+                        <input type="email" id="regEmail" class="form-input" required placeholder="name@provider.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Secure Password</label>
+                        <input type="password" id="regPassword" class="form-input" required placeholder="Min. 8 characters">
+                    </div>
+                    <div class="form-group">
+                        <label>Professional Bio (Optional)</label>
+                        <textarea id="regBio" class="form-input" rows="3" placeholder="Brief overview of your expertise..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 16px;">Establish Account</button>
+                </form>
+                <p style="margin-top: 24px; text-align: center; font-size: 0.9rem;">
+                    Already member? <a href="#" id="showLogin" style="color: var(--primary); font-weight: 600; text-decoration: none;">Login here</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/common.js"></script>
+    <script>
+        const loginSection = document.getElementById('login-form');
+        const registerSection = document.getElementById('register-form');
+        const showRegister = document.getElementById('showRegister');
+        const showLogin = document.getElementById('showLogin');
+
+        showRegister.addEventListener('click', (e) => {
+            e.preventDefault();
+            loginSection.style.display = 'none';
+            registerSection.style.display = 'block';
+        });
+
+        showLogin.addEventListener('click', (e) => {
+            e.preventDefault();
+            registerSection.style.display = 'none';
+            loginSection.style.display = 'block';
+        });
+
+        // Handle Login
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await res.json();
+                if(data.success) {
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    window.location.href = 'dashboard.html';
+                } else {
+                    alert(data.message);
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Authentication error');
+            }
+        });
+
+        // Handle Registration
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('regName').value;
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+            const bio = document.getElementById('regBio').value;
+
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email, password, bio })
+                });
+                const data = await res.json();
+                if(data.success) {
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    window.location.href = 'dashboard.html';
+                } else {
+                    alert(data.message);
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Registration error');
+            }
+        });
+    </script>
+</body>
+</html>

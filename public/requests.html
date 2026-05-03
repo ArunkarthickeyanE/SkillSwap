@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction Management | SkillSwap</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .request-item {
+            padding: 24px;
+            background: var(--bg-card);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: border-color 0.2s;
+        }
+        .request-item:hover {
+            border-color: var(--primary);
+        }
+        .chat-container {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 380px;
+            height: 500px;
+            background: var(--bg-card);
+            border-radius: 20px;
+            box-shadow: var(--shadow-lg);
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 3000;
+            border: 1px solid var(--primary);
+        }
+        .chat-header {
+            padding: 16px 24px;
+            background: var(--primary);
+            color: #000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 800;
+        }
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .message {
+            padding: 12px 16px;
+            border-radius: 12px;
+            max-width: 85%;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+        .message-sent {
+            background: var(--primary);
+            color: #000;
+            align-self: flex-end;
+            border-bottom-right-radius: 2px;
+            font-weight: 500;
+        }
+        .message-received {
+            background: var(--bg-input);
+            color: var(--text-main);
+            align-self: flex-start;
+            border-bottom-left-radius: 2px;
+            border: 1px solid var(--border);
+        }
+        .chat-input {
+            padding: 16px;
+            display: flex;
+            gap: 12px;
+            background: var(--bg-card);
+            border-top: 1px solid var(--border);
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">
+            <div class="logo-dot"></div>
+            SkillSwap
+        </a>
+        <ul class="nav-links" id="nav-links"></ul>
+    </nav>
+
+    <div class="container">
+        <h1 class="mb-4" style="font-size: 2.5rem;">Swap <span class="highlight">Proposals</span></h1>
+        <p style="color: var(--text-muted); margin-bottom: 60px;">Review incoming collaboration requests and manage outgoing offers.</p>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px;">
+            <div>
+                <h3 class="mb-8">Incoming Transactions</h3>
+                <div id="incoming-list"></div>
+            </div>
+            <div>
+                <h3 class="mb-8">Outgoing Proposals</h3>
+                <div id="outgoing-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat UI -->
+    <div id="chatUI" class="chat-container">
+        <div class="chat-header">
+            <span id="chatWith">Communication Channel</span>
+            <button onclick="closeChat()" style="background: none; border: none; color: #000; cursor: pointer; font-size: 1.5rem;">&times;</button>
+        </div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <form id="chatForm" class="chat-input">
+            <input type="text" id="msgInput" class="form-input" placeholder="Transmit message..." style="flex: 1;">
+            <button type="submit" class="btn btn-primary" style="padding: 10px 20px;">Send</button>
+        </form>
+    </div>
+
+    <script src="js/common.js"></script>
+    <script>
+        let currentSwapId = null;
+        let currentReceiverId = null;
+
+        const loadRequests = async () => {
+            const { token, user } = checkAuth();
+            try {
+                const res = await fetch('/api/requests', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if(data.success) {
+                    renderRequests(data.incoming, 'incoming-list', true);
+                    renderRequests(data.outgoing, 'outgoing-list', false);
+                }
+            } catch (err) { console.error(err); }
+        };
+
+        const renderRequests = (reqs, elementId, isIncoming) => {
+            const list = document.getElementById(elementId);
+            list.innerHTML = reqs.length ? '' : '<p style="color: var(--text-muted);">No active records detected.</p>';
+            reqs.forEach(req => {
+                const name = isIncoming ? req.sender_name : req.receiver_name;
+                list.innerHTML += `
+                    <div class="request-item reveal">
+                        <div>
+                            <p style="font-weight: 700; font-size: 1.1rem; color: var(--text-main);">${name}</p>
+                            <p style="font-size: 0.85rem; color: var(--text-muted); margin: 4px 0;">
+                                ${isIncoming ? `Requesting: ${req.my_skill}` : `Offered: ${req.their_skill}`}
+                            </p>
+                            <span style="font-size: 0.7rem; color: var(--primary); text-transform: uppercase; font-weight: 800;">${req.status}</span>
+                        </div>
+                        <div style="display: flex; gap: 12px;">
+                            ${isIncoming && req.status === 'pending' ? `
+                                <button onclick="updateStatus(${req.id}, 'accepted')" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.8rem;">Accept</button>
+                                <button onclick="updateStatus(${req.id}, 'rejected')" class="btn btn-outline" style="padding: 8px 16px; font-size: 0.8rem;">Reject</button>
+                            ` : ''}
+                            ${req.status === 'accepted' ? `
+                                <button onclick="openChat(${req.id}, ${isIncoming ? req.sender_id : req.receiver_id}, '${name}')" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.8rem;">Open Channel</button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+        };
+
+        const updateStatus = async (id, status) => {
+            const { token } = checkAuth();
+            try {
+                const res = await fetch(`/api/requests/${id}/status`, {
+                    method: 'PUT',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ status })
+                });
+                const data = await res.json();
+                if(data.success) loadRequests();
+            } catch (err) { console.error(err); }
+        };
+
+        const openChat = async (swapId, otherUserId, name) => {
+            currentSwapId = swapId;
+            currentReceiverId = otherUserId;
+            document.getElementById('chatWith').textContent = `Channel: ${name}`;
+            document.getElementById('chatUI').style.display = 'flex';
+            loadMessages();
+        };
+
+        const closeChat = () => {
+            document.getElementById('chatUI').style.display = 'none';
+        };
+
+        const loadMessages = async () => {
+            const { token, user } = checkAuth();
+            try {
+                const res = await fetch(`/api/messages/${currentSwapId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if(data.success) {
+                    const container = document.getElementById('chatMessages');
+                    container.innerHTML = '';
+                    data.messages.forEach(msg => {
+                        const isSent = msg.sender_id === user.id;
+                        container.innerHTML += `
+                            <div class="message ${isSent ? 'message-sent' : 'message-received'}">
+                                ${msg.message}
+                            </div>
+                        `;
+                    });
+                    container.scrollTop = container.scrollHeight;
+                }
+            } catch (err) { console.error(err); }
+        };
+
+        document.getElementById('chatForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const { token } = checkAuth();
+            const input = document.getElementById('msgInput');
+            const message = input.value;
+            if(!message) return;
+
+            try {
+                const res = await fetch('/api/messages', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        swap_id: currentSwapId,
+                        receiver_id: currentReceiverId,
+                        message: message
+                    })
+                });
+                const data = await res.json();
+                if(data.success) {
+                    input.value = '';
+                    loadMessages();
+                }
+            } catch (err) { console.error(err); }
+        });
+
+        document.addEventListener('DOMContentLoaded', loadRequests);
+        setInterval(() => {
+            if(document.getElementById('chatUI').style.display === 'flex') loadMessages();
+        }, 5000);
+    </script>
+</body>
+</html>

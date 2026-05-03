@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Dashboard | SkillSwap</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">
+            <div class="logo-dot"></div>
+            SkillSwap
+        </a>
+        <ul class="nav-links" id="nav-links"></ul>
+    </nav>
+
+    <div class="container">
+        <header style="margin-bottom: 48px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h1 style="font-size: 2.2rem;">Welcome back, <span class="highlight" id="user-name">Professional</span></h1>
+                <p style="color: var(--text-muted);">Overview of your current skill swaps and network contributions.</p>
+            </div>
+            <a href="profile.html" class="btn btn-primary">Publish New Skill</a>
+        </header>
+
+        <div class="grid">
+            <!-- Stats -->
+            <div class="card reveal">
+                <h3 class="mb-4">Internal Repository</h3>
+                <div id="my-skills-list">
+                    <p style="color: var(--text-muted);">Initializing repository data...</p>
+                </div>
+            </div>
+
+            <!-- Recent Requests -->
+            <div class="card reveal" style="animation-delay: 0.2s;">
+                <h3 class="mb-4">Pending Transactions</h3>
+                <div id="recent-requests-list">
+                    <p style="color: var(--text-muted);">Syncing transaction log...</p>
+                </div>
+                <a href="requests.html" style="display: block; margin-top: 24px; color: var(--primary); font-weight: 600; text-decoration: none; font-size: 0.9rem;">Review All Proposals →</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const { token, user } = checkAuth();
+            if(!token) return;
+
+            document.getElementById('user-name').textContent = user.name;
+
+            // Fetch My Skills
+            try {
+                const res = await fetch(`/api/skills/user/${user.id}`);
+                const data = await res.json();
+                if(data.success) {
+                    const list = document.getElementById('my-skills-list');
+                    list.innerHTML = data.skills.length ? '' : '<p style="color: var(--text-muted);">No assets found in your repository.</p>';
+                    data.skills.forEach(skill => {
+                        list.innerHTML += `
+                            <div style="padding: 16px 0; border-bottom: 1px solid var(--border);">
+                                <span class="badge ${skill.type === 'offered' ? 'badge-green' : 'badge-alt'}">${skill.type}</span>
+                                <strong style="margin-left: 12px; display: inline-block;">${skill.skill_name}</strong>
+                                <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Sector: ${skill.category}</p>
+                            </div>
+                        `;
+                    });
+                }
+            } catch (err) { console.error(err); }
+
+            // Fetch Recent Requests
+            try {
+                const res = await fetch('/api/requests', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if(data.success) {
+                    const list = document.getElementById('recent-requests-list');
+                    const allReqs = [...data.incoming, ...data.outgoing].slice(0, 3);
+                    if(allReqs.length > 0) {
+                        list.innerHTML = '';
+                        allReqs.forEach(req => {
+                            const isIncoming = req.sender_name ? true : false;
+                            list.innerHTML += `
+                                <div style="padding: 16px 0; border-bottom: 1px solid var(--border);">
+                                    <p style="font-size: 0.95rem;">
+                                        <strong>${isIncoming ? req.sender_name : 'Identity Verified'}</strong> proposed 
+                                        <strong>${isIncoming ? req.my_skill : req.their_skill}</strong>
+                                    </p>
+                                    <span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; background: rgba(255,255,255,0.05); color: var(--text-muted); margin-top: 8px; display: inline-block;">STATUS: ${req.status.toUpperCase()}</span>
+                                </div>
+                            `;
+                        });
+                    } else {
+                        list.innerHTML = '<p style="color: var(--text-muted);">No active proposals detected.</p>';
+                    }
+                }
+            } catch (err) { console.error(err); }
+        });
+    </script>
+</body>
+</html>

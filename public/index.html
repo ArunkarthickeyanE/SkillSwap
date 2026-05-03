@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkillSwap | Professional Knowledge Exchange</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">
+            <div class="logo-dot"></div>
+            SkillSwap
+        </a>
+        <ul class="nav-links" id="nav-links">
+            <li><a href="skills.html">Marketplace</a></li>
+            <li><a href="auth.html">Login</a></li>
+            <li><a href="auth.html" class="btn btn-primary" style="padding: 10px 20px;">Join Network</a></li>
+        </ul>
+    </nav>
+
+    <header class="hero">
+        <div class="reveal">
+            <h1>Elevate Your Expertise Through <span class="highlight">Strategic Exchange.</span></h1>
+            <p>The premier network for professionals to trade high-value skills and accelerate mutual growth.</p>
+            <div style="display: flex; gap: 16px; justify-content: center;">
+                <a href="auth.html" class="btn btn-primary">Get Started</a>
+                <a href="skills.html" class="btn btn-outline">Browse Skills</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="mb-8" style="text-align: center;">
+            <h2 style="font-size: 2.5rem; margin-bottom: 48px;">How the <span class="highlight">Network</span> Operates</h2>
+            <div class="grid">
+                <div class="card">
+                    <h3 class="mb-4">1. Architect Profile</h3>
+                    <p style="color: var(--text-muted);">Define your core competencies and identifying the knowledge gaps you wish to bridge.</p>
+                </div>
+                <div class="card">
+                    <h3 class="mb-4">2. Identify Synergy</h3>
+                    <p style="color: var(--text-muted);">Discover partners whose expertise complements your professional trajectory.</p>
+                </div>
+                <div class="card">
+                    <h3 class="mb-4">3. Execute Swap</h3>
+                    <p style="color: var(--text-muted);">Collaborate through our integrated messaging system to exchange value directly.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="featured-skills">
+            <h2 style="font-size: 2rem; margin-bottom: 32px;">Global <span class="highlight">Opportunities</span></h2>
+            <div class="grid" id="skills-container">
+                <p>Synchronizing network data...</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const currentUser = JSON.parse(localStorage.getItem('user'));
+            const exclude = currentUser ? currentUser.id : '';
+            
+            try {
+                const res = await fetch(`/api/skills?exclude=${exclude}`);
+                const data = await res.json();
+                if(data.success) {
+                    const container = document.getElementById('skills-container');
+                    container.innerHTML = '';
+                    data.skills.slice(0, 6).forEach(skill => {
+                        container.innerHTML += `
+                            <div class="card reveal">
+                                <span class="badge ${skill.type === 'offered' ? 'badge-green' : 'badge-alt'}">${skill.type}</span>
+                                <h4 style="color: var(--primary); font-size: 0.85rem; text-transform: uppercase; margin-bottom: 8px;">${skill.category}</h4>
+                                <h3 class="mb-4">${skill.skill_name}</h3>
+                                <p style="color: var(--text-muted); margin-bottom: 24px; font-size: 0.95rem;">${skill.description.substring(0, 100)}...</p>
+                                <div style="display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--border); padding-top: 16px;">
+                                    <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--bg-input); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700;">${skill.user_name[0]}</div>
+                                    <span style="font-size: 0.9rem; font-weight: 500;">${skill.user_name}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        });
+    </script>
+</body>
+</html>

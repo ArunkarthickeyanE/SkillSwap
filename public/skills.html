@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skill Marketplace | SkillSwap</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">
+            <div class="logo-dot"></div>
+            SkillSwap
+        </a>
+        <ul class="nav-links" id="nav-links"></ul>
+    </nav>
+
+    <div class="container">
+        <header style="margin-bottom: 60px;">
+            <h1 style="font-size: 2.8rem; margin-bottom: 12px;">Skill <span class="highlight">Marketplace</span></h1>
+            <p style="color: var(--text-muted);">Discover high-value competencies across the global network.</p>
+            
+            <div class="card" style="margin-top: 32px; padding: 24px; display: flex; gap: 16px; flex-wrap: wrap; background: rgba(255,255,255,0.02);">
+                <input type="text" id="searchInput" class="form-input" placeholder="Search keywords..." style="flex: 2; min-width: 250px;">
+                <select id="typeFilter" class="form-input" style="flex: 1; min-width: 150px;">
+                    <option value="">All Transactions</option>
+                    <option value="offered">Offered</option>
+                    <option value="wanted">Wanted</option>
+                </select>
+                <button id="searchBtn" class="btn btn-primary" style="min-width: 120px;">Execute Search</button>
+            </div>
+        </header>
+
+        <div class="grid" id="skills-grid">
+            <!-- Skills will be loaded here -->
+        </div>
+    </div>
+
+    <!-- Swap Request Modal -->
+    <div id="swapModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(8px); z-index: 2000; align-items: center; justify-content: center;">
+        <div class="form-card" style="margin: 0; width: 90%; max-width: 550px;">
+            <h3 class="mb-4">Initiate Swap Proposal</h3>
+            <p id="modalInfo" style="margin-bottom: 24px; font-size: 0.9rem; color: var(--text-muted);"></p>
+            <form id="swapForm">
+                <input type="hidden" id="receiverId">
+                <input type="hidden" id="receiverSkillId">
+                <div class="form-group">
+                    <label>Select your exchange asset:</label>
+                    <select id="mySkillSelect" class="form-input" required>
+                        <option value="">Fetching repository assets...</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 16px; margin-top: 32px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">Send Proposal</button>
+                    <button type="button" onclick="closeModal()" class="btn btn-outline" style="flex: 1;">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/common.js"></script>
+    <script>
+        const grid = document.getElementById('skills-grid');
+        const searchInput = document.getElementById('searchInput');
+        const typeFilter = document.getElementById('typeFilter');
+        const searchBtn = document.getElementById('searchBtn');
+
+        const loadSkills = async () => {
+            const search = searchInput.value;
+            const type = typeFilter.value;
+            const currentUser = JSON.parse(localStorage.getItem('user'));
+            const exclude = currentUser ? currentUser.id : '';
+            
+            const url = `/api/skills?search=${search}&type=${type}&exclude=${exclude}`;
+            
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                if(data.success) {
+                    grid.innerHTML = '';
+                    if(data.skills.length === 0) {
+                        grid.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 60px;">No records found matching the specified parameters.</p>';
+                        return;
+                    }
+                    data.skills.forEach(skill => {
+                        const isOwnSkill = JSON.parse(localStorage.getItem('user'))?.id === skill.user_id;
+                        grid.innerHTML += `
+                            <div class="card reveal">
+                                <span class="badge ${skill.type === 'offered' ? 'badge-green' : 'badge-alt'}">${skill.type}</span>
+                                <h4 style="color: var(--primary); font-size: 0.8rem; text-transform: uppercase; margin-bottom: 8px;">${skill.category}</h4>
+                                <h3 class="mb-4">${skill.skill_name}</h3>
+                                <p style="color: var(--text-muted); margin-bottom: 24px; font-size: 0.95rem;">${skill.description}</p>
+                                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 20px;">
+                                    <span style="font-weight: 600; font-size: 0.9rem;">${skill.user_name}</span>
+                                    ${!isOwnSkill ? `<button onclick="openModal(${skill.user_id}, ${skill.id}, '${skill.skill_name}')" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.85rem;">Swap Asset</button>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+            } catch (err) { console.error(err); }
+        };
+
+        const openModal = async (userId, skillId, skillName) => {
+            const { token, user } = checkAuth();
+            if(!token) {
+                window.location.href = 'auth.html';
+                return;
+            }
+
+            document.getElementById('receiverId').value = userId;
+            document.getElementById('receiverSkillId').value = skillId;
+            document.getElementById('modalInfo').textContent = `Requesting exchange for: ${skillName}`;
+            document.getElementById('swapModal').style.display = 'flex';
+
+            // Load user's offered skills
+            try {
+                const res = await fetch(`/api/skills/user/${user.id}`);
+                const data = await res.json();
+                const select = document.getElementById('mySkillSelect');
+                select.innerHTML = '<option value="">Choose an asset...</option>';
+                data.skills.filter(s => s.type === 'offered').forEach(s => {
+                    select.innerHTML += `<option value="${s.id}">${s.skill_name}</option>`;
+                });
+            } catch (err) { console.error(err); }
+        };
+
+        const closeModal = () => {
+            document.getElementById('swapModal').style.display = 'none';
+        };
+
+        document.getElementById('swapForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const { token } = checkAuth();
+            const body = {
+                receiver_id: document.getElementById('receiverId').value,
+                receiver_skill_id: document.getElementById('receiverSkillId').value,
+                sender_skill_id: document.getElementById('mySkillSelect').value
+            };
+
+            try {
+                const res = await fetch('/api/requests', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                if(data.success) {
+                    alert('Proposal submitted successfully.');
+                    closeModal();
+                } else {
+                    alert(data.message);
+                }
+            } catch (err) { console.error(err); }
+        });
+
+        searchBtn.addEventListener('click', loadSkills);
+        document.addEventListener('DOMContentLoaded', loadSkills);
+    </script>
+</body>
+</html>

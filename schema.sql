@@ -10,9 +10,6 @@ DROP TABLE IF EXISTS messages;
 DROP TABLE IF EXISTS swap_requests;
 DROP TABLE IF EXISTS skills;
 DROP TABLE IF EXISTS users;
-DROP TABLE IF EXISTS certificates;
-DROP TABLE IF EXISTS notifications;
-DROP TABLE IF EXISTS requests;
 
 -- Users Table
 CREATE TABLE IF NOT EXISTS users (
